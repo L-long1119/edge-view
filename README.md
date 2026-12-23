@@ -7,6 +7,7 @@ https://l-long1119.github.io/edge-view/
 真实后台仍从 **Worker 域名的 `/admin`** 进入。GitHub Pages 只提供 HTML 模板，登录、配置和订阅数据由 Worker 提供。
 
 - `admin/index.html`：管理后台，提供节点链接、自适应订阅、Base64、Clash 和 sing-box 订阅。
+- 后台的 **DO 分流** 支持添加、删除和保存域名，支持 `*.example.com`；清空并保存可关闭分流。需要同时更新 Worker 后端。
 - `admin/qrcode.min.js`：随站点托管的 QRCode.js 二维码库，MIT 许可见相邻的 `qrcode.LICENSE.txt`。
 - `login/index.html`：登录页。
 - `noADMIN/index.html`、`noKV/index.html`：缺少配置时的提示页。

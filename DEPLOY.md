@@ -28,11 +28,14 @@ const Pages静态页面 = 'https://l-long1119.github.io/edge-view';
 
 后台节点链接使用 `/admin/config.json` 中的 `LINK` 和 `优选订阅生成.TOKEN` 生成，提供主订阅、自适应、Base64、Clash 和 sing-box 格式。当前不包含独立订阅、流量配额或多用户凭据管理。
 
+**DO 分流** 从 `/admin/config.json` 的 `DO_DOMAINS` 加载列表，通过已登录的 `PUT /admin/do-routing.json` 保存。请同时更新 Worker 后端和前端；旧后端没有该接口。列表独立存放在 KV 的 `do-routing.json`，环境变量仅作为首次保存前的初始值。支持每行一个域名和 `*.example.com`，清空并保存可关闭分流。更改作用于新连接，跨地区同步可能有短暂延迟。
+
 ## 验证
 
 - Pages 部署成功后，确认站点下的 `login/` 和 `admin/` 返回 HTML。
 - 在 Worker 域名访问 `/login`，登录后打开 `/admin`。
 - 检查配置加载、复制链接和二维码；订阅 URL 应指向 Worker 域名。
+- 在 DO 分流中保存域名，刷新检查回显；清空并保存后，刷新仍应为空。
 - 仓库中的示例 JSON 不是线上配置，真实配置来自 Worker 和 KV。
 
 ```sh
