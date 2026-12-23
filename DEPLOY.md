@@ -14,6 +14,8 @@
 
 `Setup Pages` 报 `Get Pages site failed / Not Found` 时，先确认这里已启用 Pages；这不是前端 HTML 的构建错误。
 
+工作流分为 `build`（打包上传）和 `deploy`（发布），每次上传使用包含运行 ID 和尝试次数的独立产物名，部署从 `build` 输出读取名称。部署失败时可选择 **Re-run failed jobs**，复用成功上传的产物；无需重新上传同名文件。工作流修改后需要推送新的提交，重跑旧运行仍使用旧版工作流。
+
 ## 与 Worker 对接
 
 Worker 项目的 `_worker_913.js` 使用：
