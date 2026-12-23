@@ -3165,6 +3165,10 @@
             gap: 12px
         }
 
+        .header-buttons .btn-proxy-access + .btn-mode-toggle {
+            grid-column: auto;
+        }
+
         .header .btn {
             padding: 10px 20px;
             font-size: 14px;
@@ -7669,6 +7673,8 @@
                     <h1 id="pageTitle">加载中...</h1>
                 </div>
                 <div class="header-buttons">
+                    <button type="button" class="btn btn-primary btn-proxy-access" id="proxyAccessBtn"
+                        onclick="toggleProxyAccess()" aria-pressed="false" title="正在读取代理访问状态" disabled>开启访问</button>
                     <button type="button" class="btn btn-mode-toggle" id="modeToggleBtn" onclick="toggleUserMode()">基础配置</button>
                     <button type="button" class="btn btn-danger btn-reset"
                         onclick="resetConfigWithConfirm()">⚠️重置配置</button>
@@ -20436,11 +20442,69 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
             }
         }
 
+        let proxyAccessEnabled = null;
+        let proxyAccessBusy = false;
+
+        function renderProxyAccessButton() {
+            const button = document.getElementById('proxyAccessBtn');
+            button.disabled = proxyAccessBusy || proxyAccessEnabled === null;
+            button.textContent = proxyAccessBusy ? '处理中…' : proxyAccessEnabled === true ? '关闭访问' : '开启访问';
+            button.classList.toggle('btn-danger', proxyAccessEnabled === true);
+            button.classList.toggle('btn-primary', proxyAccessEnabled !== true);
+            button.setAttribute('aria-pressed', String(proxyAccessEnabled === true));
+            button.title = proxyAccessEnabled === null ? '访问状态未知，请刷新页面重试'
+                : (proxyAccessEnabled ? '代理访问已开启，点击可关闭新连接' : '代理访问已关闭，点击可开启') + '；已有连接不受影响';
+        }
+
+        async function requestProxyAccess(options = {}) {
+            const response = await fetch('/admin/proxy-access.json', {
+                credentials: 'same-origin', cache: 'no-store', ...options
+            });
+            const data = await response.json();
+            if (!response.ok || typeof data.enabled !== 'boolean') throw new Error(data.error || '访问状态读取失败');
+            return data.enabled;
+        }
+
+        async function loadProxyAccess() {
+            if (proxyAccessBusy) return;
+            proxyAccessBusy = true;
+            renderProxyAccessButton();
+            try {
+                proxyAccessEnabled = await requestProxyAccess();
+            } catch (error) {
+                proxyAccessEnabled = null;
+                showToast('访问状态读取失败：' + error.message, 'error');
+            } finally {
+                proxyAccessBusy = false;
+                renderProxyAccessButton();
+            }
+        }
+
+        async function toggleProxyAccess() {
+            if (proxyAccessBusy || proxyAccessEnabled === null) return;
+            proxyAccessBusy = true;
+            renderProxyAccessButton();
+            try {
+                proxyAccessEnabled = await requestProxyAccess({
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: !proxyAccessEnabled })
+                });
+                showToast(proxyAccessEnabled ? '✅ 访问已开启' : '访问已关闭，新连接将被拒绝', 'success');
+            } catch (error) {
+                proxyAccessEnabled = null;
+                showToast('访问开关保存失败：' + error.message + '，请刷新页面确认状态', 'error');
+            } finally {
+                proxyAccessBusy = false;
+                renderProxyAccessButton();
+            }
+        }
+
         // 初始化
         initializeTheme();
         window.addEventListener('DOMContentLoaded', () => {
             initializePerformanceMode().catch(err => console.warn('Performance mode initialization failed:', err));
             loadConfig();
+            loadProxyAccess();
             initUserMode();
             initLineEditor('customIPs');
             initNodeUUIDEasterEgg();
