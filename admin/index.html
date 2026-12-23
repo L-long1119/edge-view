@@ -3265,6 +3265,17 @@
             display: block
         }
 
+        .do-routing-fields {
+            min-width: 0;
+        }
+
+        .do-routing-fields .hint-text {
+            margin: 10px 0 0;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #6b7280;
+        }
+
         .module .form-group input,
         .module .form-group select,
         .module .form-group textarea {
@@ -8412,15 +8423,19 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
                     <svg class="collapse-icon" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" /></svg>
                 </div>
                 <div class="module-content">
-                    <div class="form-group">
-                        <label for="doDomains">分流域名，每行一个</label>
-                        <textarea id="doDomains" rows="8" maxlength="65536" placeholder="github.com&#10;*.githubusercontent.com" oninput="markModified('doRouting')"></textarea>
-                        <p class="hint-text">支持 example.com 和 *.example.com；通配规则不包含主域名。留空并保存可关闭 DO 分流。</p>
-                        <p class="hint-text">客户端需开启 0-RTT，使用 WebSocket TCP 连接。保存影响新连接，现有连接保持不变；跨地区同步可能稍有延迟。</p>
+                    <div class="form-group" style="align-items: start;">
+                        <label for="doDomains" style="padding-top: 10px;">分流域名，每行一个</label>
+                        <div class="do-routing-fields">
+                            <textarea id="doDomains" rows="8" maxlength="65536" spellcheck="false" placeholder="github.com&#10;*.githubusercontent.com" oninput="markModified('doRouting')"></textarea>
+                            <p class="hint-text">支持 example.com 和 *.example.com；通配规则不包含主域名。留空并保存可关闭 DO 分流。</p>
+                            <p class="hint-text">客户端需开启 0-RTT，使用 WebSocket TCP 连接。保存影响新连接，现有连接保持不变；跨地区同步可能稍有延迟。</p>
+                        </div>
                     </div>
-                    <div class="btn-group">
-                        <button type="button" class="btn btn-secondary" id="cancelDORoutingBtn" onclick="cancelDORouting()" disabled>取消</button>
-                        <button type="button" class="btn btn-primary" id="saveDORoutingBtn" onclick="saveDORouting()" disabled>保存</button>
+                    <div class="module-footer">
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-secondary" id="cancelDORoutingBtn" onclick="cancelDORouting()" disabled>取消</button>
+                            <button type="button" class="btn btn-primary" id="saveDORoutingBtn" onclick="saveDORouting()" disabled>保存</button>
+                        </div>
                     </div>
                 </div>
             </div>
