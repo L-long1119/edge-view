@@ -8437,6 +8437,21 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
                             <p class="hint-text">客户端需开启 0-RTT，使用 WebSocket TCP 连接。保存影响新连接，现有连接保持不变；跨地区同步可能稍有延迟。</p>
                         </div>
                     </div>
+                    <div id="doSettingsFields" hidden>
+                        <div class="form-group">
+                            <label for="doIdleTimeoutSec">空闲超时（秒）</label>
+                            <input type="number" id="doIdleTimeoutSec" min="0" max="86400" step="1" value="120" oninput="markModified('doRouting')">
+                        </div>
+                        <div class="form-group">
+                            <label for="doPaceMbps">下载限速（MB/s）</label>
+                            <input type="number" id="doPaceMbps" min="0" max="1000" step="0.1" value="4" oninput="markModified('doRouting')">
+                        </div>
+                        <div class="form-group">
+                            <label for="doPaceAfterMb">限速起点（MB）</label>
+                            <input type="number" id="doPaceAfterMb" min="0" max="1048576" step="1" value="1024" oninput="markModified('doRouting')">
+                        </div>
+                        <p class="hint-text">空闲超时填 0 表示不自动断开；下载限速填 0 表示不限速。限速起点之前全速传输，填 0 则从连接开始限速。保存后对新分流连接生效。</p>
+                    </div>
                     <div class="module-footer">
                         <div class="btn-group">
                             <button type="button" class="btn btn-secondary" id="cancelDORoutingBtn" onclick="cancelDORouting()" disabled>取消</button>
@@ -16319,17 +16334,32 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
 
         function renderDORouting(config) {
             document.getElementById('doDomains').value = (config.DO_DOMAINS || []).join('\n');
+            const fields = document.getElementById('doSettingsFields');
+            if (fields) fields.hidden = !config.DO_SETTINGS;
+            for (const [id, key, fallback] of [
+                ['doIdleTimeoutSec', 'idleTimeoutSec', 120],
+                ['doPaceMbps', 'paceMbps', 4],
+                ['doPaceAfterMb', 'paceAfterMb', 1024]
+            ]) {
+                const input = document.getElementById(id);
+                if (input) input.value = config.DO_SETTINGS?.[key] ?? fallback;
+            }
         }
 
         function updateDORoutingButtons() {
             const disabled = doRoutingSaving || !modifiedSections.has('doRouting');
             document.getElementById('saveDORoutingBtn').disabled = disabled;
             document.getElementById('cancelDORoutingBtn').disabled = disabled;
+            for (const id of ['doIdleTimeoutSec', 'doPaceMbps', 'doPaceAfterMb']) {
+                const input = document.getElementById(id);
+                if (input) input.disabled = doRoutingSaving;
+            }
         }
 
         function cancelDORouting() {
             if (doRoutingSaving) return;
             currentConfig.DO_DOMAINS = [...(originalConfig.DO_DOMAINS || [])];
+            if (originalConfig.DO_SETTINGS) currentConfig.DO_SETTINGS = { ...originalConfig.DO_SETTINGS };
             renderDORouting(currentConfig);
             modifiedSections.delete('doRouting');
             updateDORoutingButtons();
@@ -16343,15 +16373,28 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
             input.disabled = true;
             updateDORoutingButtons();
             try {
+                const body = { domains: value };
+                if (currentConfig.DO_SETTINGS) {
+                    body.settings = {};
+                    for (const [id, key] of [['doIdleTimeoutSec', 'idleTimeoutSec'], ['doPaceMbps', 'paceMbps'], ['doPaceAfterMb', 'paceAfterMb']]) {
+                        const field = document.getElementById(id);
+                        if (!field || !field.checkValidity() || !Number.isFinite(field.valueAsNumber)) throw new Error('请填写有效的分流参数');
+                        body.settings[key] = field.valueAsNumber;
+                    }
+                }
                 const response = await fetch('/admin/do-routing.json', {
                     method: 'PUT', credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ domains: value })
+                    body: JSON.stringify(body)
                 });
                 const data = await response.json();
                 if (!response.ok || !Array.isArray(data.domains)) throw new Error(data.error || '保存失败');
                 currentConfig.DO_DOMAINS = [...data.domains];
                 originalConfig.DO_DOMAINS = [...data.domains];
+                if (data.settings) {
+                    currentConfig.DO_SETTINGS = { ...data.settings };
+                    originalConfig.DO_SETTINGS = { ...data.settings };
+                }
                 renderDORouting(currentConfig);
                 modifiedSections.delete('doRouting');
                 showToast('✅ DO 分流已保存，新连接将使用新列表', 'success');
