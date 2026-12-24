@@ -3265,16 +3265,7 @@
             display: block
         }
 
-        .do-routing-fields {
-            min-width: 0;
-        }
 
-        .do-routing-fields .hint-text {
-            margin: 10px 0 0;
-            font-size: 13px;
-            line-height: 1.6;
-            color: #6b7280;
-        }
 
         .module .form-group input,
         .module .form-group select,
@@ -8412,45 +8403,6 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
                                 id="cancelProxyBtn">取消</button>
                             <button type="button" class="btn btn-primary" onclick="saveProxy()" disabled
                                 id="saveProxyBtn">保存</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- DO 分流域名 -->
-            <div class="module collapsed" id="doRoutingModule">
-                <div class="module-title" onclick="toggleModule(this)">
-                    🧭 DO 分流
-                    <svg class="collapse-icon" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" /></svg>
-                </div>
-                <div class="module-content">
-                    <div class="form-group" style="align-items: start;">
-                        <label for="doDomains" style="padding-top: 10px;">分流域名，每行一个</label>
-                        <div class="do-routing-fields">
-                            <textarea id="doDomains" rows="8" maxlength="65536" spellcheck="false" placeholder="github.com&#10;*.githubusercontent.com" oninput="markModified('doRouting')"></textarea>
-                            <p class="hint-text">支持 example.com 和 *.example.com；通配规则不包含主域名。留空并保存可关闭 DO 分流。</p>
-                            <p class="hint-text">客户端需开启 0-RTT，使用 WebSocket TCP 连接。保存影响新连接，现有连接保持不变；跨地区同步可能稍有延迟。</p>
-                        </div>
-                    </div>
-                    <div id="doSettingsFields" hidden>
-                        <div class="form-group">
-                            <label for="doIdleTimeoutSec">空闲超时（秒）</label>
-                            <input type="number" id="doIdleTimeoutSec" min="0" max="86400" step="1" value="120" oninput="markModified('doRouting')">
-                        </div>
-                        <div class="form-group">
-                            <label for="doPaceMbps">下载限速（MB/s）</label>
-                            <input type="number" id="doPaceMbps" min="0" max="1000" step="0.1" value="4" oninput="markModified('doRouting')">
-                        </div>
-                        <div class="form-group">
-                            <label for="doPaceAfterMb">限速起点（MB）</label>
-                            <input type="number" id="doPaceAfterMb" min="0" max="1048576" step="1" value="1024" oninput="markModified('doRouting')">
-                        </div>
-                        <p class="hint-text">空闲超时填 0 表示不自动断开；下载限速填 0 表示不限速。限速起点之前全速传输，填 0 则从连接开始限速。保存后对新分流连接生效。</p>
-                    </div>
-                    <div class="module-footer">
-                        <div class="btn-group">
-                            <button type="button" class="btn btn-secondary" id="cancelDORoutingBtn" onclick="cancelDORouting()" disabled>取消</button>
-                            <button type="button" class="btn btn-primary" id="saveDORoutingBtn" onclick="saveDORouting()" disabled>保存</button>
                         </div>
                     </div>
                 </div>
@@ -14614,7 +14566,6 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
 
             // 反代落地设置
             applyProxyConfigToForm();
-            renderDORouting(currentConfig);
 
             // 订阅转换配置
             document.getElementById('subAPI').value = currentConfig.订阅转换配置?.SUBAPI || '';
@@ -15786,7 +15737,6 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
         }
 
         function updateButtonStates() {
-            updateDORoutingButtons();
             // 订阅生成模块
             const subModified = modifiedSections.has('sub');
             document.getElementById('saveSubBtn').disabled = !subModified;
@@ -16030,7 +15980,8 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
             if (mode === 'custom') {
                 const customIPs = document.getElementById('customIPs').value;
                 try {
-                    await fetch('/admin/ADD.txt', { method: 'POST', body: customIPs });
+                    const response = await fetch('/admin/ADD.txt', { method: 'POST', body: customIPs });
+                    if (!response.ok) throw new Error('保存自定义IP失败');
                 } catch (error) {
                     showToast('保存自定义IP失败', 'error');
                     return;
@@ -16317,6 +16268,7 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
 
         async function saveConvert() {
             currentConfig.订阅转换配置 = {
+                ...currentConfig.订阅转换配置,
                 SUBAPI: document.getElementById('subAPI').value,
                 SUBCONFIG: document.getElementById('subConfig').value,
                 SUBEMOJI: document.getElementById('emoji').checked
@@ -16325,85 +16277,9 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
             await saveConfigToServer('convert');
         }
 
-        let doRoutingSaving = false;
-
-        function renderDORouting(config) {
-            document.getElementById('doDomains').value = (config.DO_DOMAINS || []).join('\n');
-            const fields = document.getElementById('doSettingsFields');
-            if (fields) fields.hidden = !config.DO_SETTINGS;
-            for (const [id, key, fallback] of [
-                ['doIdleTimeoutSec', 'idleTimeoutSec', 120],
-                ['doPaceMbps', 'paceMbps', 4],
-                ['doPaceAfterMb', 'paceAfterMb', 1024]
-            ]) {
-                const input = document.getElementById(id);
-                if (input) input.value = config.DO_SETTINGS?.[key] ?? fallback;
-            }
-        }
-
-        function updateDORoutingButtons() {
-            const disabled = doRoutingSaving || !modifiedSections.has('doRouting');
-            document.getElementById('saveDORoutingBtn').disabled = disabled;
-            document.getElementById('cancelDORoutingBtn').disabled = disabled;
-            for (const id of ['doIdleTimeoutSec', 'doPaceMbps', 'doPaceAfterMb']) {
-                const input = document.getElementById(id);
-                if (input) input.disabled = doRoutingSaving;
-            }
-        }
-
-        function cancelDORouting() {
-            if (doRoutingSaving) return;
-            currentConfig.DO_DOMAINS = [...(originalConfig.DO_DOMAINS || [])];
-            if (originalConfig.DO_SETTINGS) currentConfig.DO_SETTINGS = { ...originalConfig.DO_SETTINGS };
-            renderDORouting(currentConfig);
-            modifiedSections.delete('doRouting');
-            updateDORoutingButtons();
-        }
-
-        async function saveDORouting() {
-            if (doRoutingSaving) return;
-            const input = document.getElementById('doDomains');
-            const value = input.value;
-            doRoutingSaving = true;
-            input.disabled = true;
-            updateDORoutingButtons();
-            try {
-                const body = { domains: value };
-                if (currentConfig.DO_SETTINGS) {
-                    body.settings = {};
-                    for (const [id, key] of [['doIdleTimeoutSec', 'idleTimeoutSec'], ['doPaceMbps', 'paceMbps'], ['doPaceAfterMb', 'paceAfterMb']]) {
-                        const field = document.getElementById(id);
-                        if (!field || !field.checkValidity() || !Number.isFinite(field.valueAsNumber)) throw new Error('请填写有效的分流参数');
-                        body.settings[key] = field.valueAsNumber;
-                    }
-                }
-                const response = await fetch('/admin/do-routing.json', {
-                    method: 'PUT', credentials: 'same-origin',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                });
-                const data = await response.json();
-                if (!response.ok || !Array.isArray(data.domains)) throw new Error(data.error || '保存失败');
-                currentConfig.DO_DOMAINS = [...data.domains];
-                originalConfig.DO_DOMAINS = [...data.domains];
-                if (data.settings) {
-                    currentConfig.DO_SETTINGS = { ...data.settings };
-                    originalConfig.DO_SETTINGS = { ...data.settings };
-                }
-                renderDORouting(currentConfig);
-                modifiedSections.delete('doRouting');
-                showToast('✅ DO 分流已保存，新连接将使用新列表', 'success');
-            } catch (error) {
-                showToast('DO 分流保存失败：' + error.message, 'error');
-            } finally {
-                doRoutingSaving = false;
-                input.disabled = false;
-                updateDORoutingButtons();
-            }
-        }
-
         async function saveConfigToServer(section) {
             try {
+                const submittedConfig = JSON.stringify(currentConfig);
                 const response = await fetch('/admin/config.json', {
                     method: 'POST',
                     headers: {
@@ -16412,10 +16288,11 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
                         'Pragma': 'no-cache',
                         'Expires': '0'
                     },
-                    body: JSON.stringify(currentConfig)
+                    body: submittedConfig
                 });
 
                 if (!response.ok) throw new Error('保存失败');
+                originalConfig = JSON.parse(submittedConfig);
                 showToast('✅ 配置已保存，请更新订阅，才能获取最新节点内容！', 'success');
                 modifiedSections.delete(section);
                 updateButtonStates();
@@ -16425,7 +16302,26 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
         }
 
         function cancelEdit(section) {
-            currentConfig = JSON.parse(JSON.stringify(originalConfig));
+            // 各模块只恢复自己负责的字段，保留其他模块尚未提交的修改。
+            const fields = {
+                sub: ['优选订阅生成.local', '优选订阅生成.本地IP库', '优选订阅生成.SUB'],
+                config: ['优选订阅生成.SUBNAME', 'HOST', 'HOSTS', 'UUID', 'PATH', '协议类型', '传输协议', 'gRPC模式', 'gRPCUserAgent', 'SS', '跳过证书验证', 'Fingerprint', '随机路径', '启用0RTT', 'TLS分片'],
+                ech: ['ECH', 'ECHConfig'],
+                proxy: ['反代'],
+                convert: ['订阅转换配置'],
+                notification: ['TG.启用']
+            };
+            for (const path of fields[section] || []) {
+                const keys = path.split('.');
+                const leaf = keys.pop();
+                let target = currentConfig, original = originalConfig;
+                for (const key of keys) {
+                    target = target[key] ||= {};
+                    original = original?.[key];
+                }
+                if (original && Object.hasOwn(original, leaf)) target[leaf] = JSON.parse(JSON.stringify(original[leaf]));
+                else delete target[leaf];
+            }
 
             // 只重置该模块的值，不调用 renderUI 以保持展开状态
             if (section === 'sub') {
@@ -16512,6 +16408,8 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
                 document.getElementById('emoji').checked = currentConfig.订阅转换配置?.SUBEMOJI || false;
                 // 重新填充下拉框以恢复正确的选中状态
                 populateSubConfigSelect();
+            } else if (section === 'notification') {
+                document.getElementById('telegramEnabled').checked = currentConfig.TG?.启用 ?? false;
             }
 
             modifiedSections.delete(section);
@@ -19831,14 +19729,16 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
                 if (!currentConfig.TG) currentConfig.TG = {};
                 currentConfig.TG.启用 = document.getElementById('telegramEnabled').checked;
 
-                // 提交到服务器，但整个 currentConfig
+                const submittedConfig = JSON.stringify(currentConfig);
+                // 提交完整配置并保留成功保存的快照
                 const response = await fetch('/admin/config.json', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(currentConfig)
+                    body: submittedConfig
                 });
 
                 if (!response.ok) throw new Error('保存失败');
+                originalConfig = JSON.parse(submittedConfig);
 
                 showToast('✅ 启用状态已保存', 'success');
                 modifiedSections.delete('notification');
@@ -19917,56 +19817,6 @@ vless://7b102311-43fd-4e8f-977e-8090623c101d@edt-pages.github.io:443?security=tl
             } catch (error) {
                 showToast('❌ 清除出错: ' + error.message, 'error');
             }
-        }
-
-        // 取消通知设置编辑
-        function cancelEdit(section) {
-            if (section === 'notification') {
-                // 重置通知启用状态为原始值
-                const telegramCheckbox = document.getElementById('telegramEnabled');
-                const originalEnabled = originalConfig.TG?.启用 ?? false;
-                telegramCheckbox.checked = originalEnabled;
-                currentConfig.TG.启用 = originalEnabled;
-            } else {
-                // 原有的cancelEdit逻辑
-                currentConfig = JSON.parse(JSON.stringify(originalConfig));
-
-                if (section === 'sub') {
-                    const local = currentConfig.优选订阅生成?.local ?? true;
-                    const randomIP = currentConfig.优选订阅生成?.本地IP库?.随机IP ?? true;
-
-                    if (!local) {
-                        document.getElementById('ipMode').value = 'generator';
-                        document.getElementById('generatorURL').value = currentConfig.优选订阅生成?.SUB || '';
-                    } else if (randomIP) {
-                        document.getElementById('ipMode').value = 'random';
-                        document.getElementById('randomCount').value = currentConfig.优选订阅生成?.本地IP库?.随机数量 || 16;
-                    } else {
-                        document.getElementById('ipMode').value = 'custom';
-                        loadCustomIPs();
-                    }
-                    updateIPMode();
-                } else if (section === 'config') {
-                    document.getElementById('subName').value = currentConfig.优选订阅生成?.SUBNAME || '';
-                    document.getElementById('nodeHost').value = currentConfig.HOST || '';
-                    document.getElementById('nodeUUID').value = currentConfig.UUID || '';
-                    document.getElementById('nodePATH').value = currentConfig.PATH || '';
-                    syncSSProtocolSettingsFromConfig();
-                    document.getElementById('protocol').value = currentConfig.协议类型 || 'vless';
-                    syncTransportSettingsFromConfig();
-                    document.getElementById('skipVerify').checked = currentConfig.跳过证书验证 || false;
-                    updateProtocol();
-                } else if (section === 'proxy') {
-                    applyProxyConfigToForm();
-                } else if (section === 'convert') {
-                    document.getElementById('subAPI').value = currentConfig.订阅转换配置?.SUBAPI || '';
-                    document.getElementById('subConfig').value = currentConfig.订阅转换配置?.SUBCONFIG || '';
-                    document.getElementById('emoji').checked = currentConfig.订阅转换配置?.SUBEMOJI || false;
-                }
-            }
-
-            modifiedSections.delete(section);
-            updateButtonStates();
         }
 
         // 更新倒计时
